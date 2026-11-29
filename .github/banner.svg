@@ -49,7 +49,7 @@
     <!-- wordmark -->
     <g font-family="'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif" fill="#16252F">
       <text x="270" y="128" font-size="62" font-weight="300" letter-spacing="6">RUNNER<tspan fill="#E24B4A">/</tspan>RECOMP</text>
-      <text x="274" y="178" font-size="26" fill="#3E5566">Mirror's Edge (GOG PC) · native Android ARM64</text>
+      <text x="274" y="178" font-size="26" fill="#3E5566">Mirror's Edge (GOG PC) · native Linux x86_64</text>
       <text x="274" y="216" font-size="19" fill="#5C7385">Built from your own copy of the game · no game files included</text>
     </g>
   </g>
