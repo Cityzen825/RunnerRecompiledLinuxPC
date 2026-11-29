@@ -142,5 +142,5 @@ python3 -I ../pc/tools/build_pc_runtime.py --toolchain /usr/lib64 --work work/pc
 ### Running & Linux Features
 
 - **Launch:** Run `MirrorsEdge-Linux.sh -nostartupmovies` (sets `DXVK_WSI_DRIVER=SDL2`, `ME_PC_CPUS=4`, and stores saves/configs in `~/.local/share/RunnerRecompiled`).
-- **Controls & Display:** `Alt+Enter` toggles fullscreen/windowed mode; `F8` opens the live horizontal FOV slider (`75°–120°`, default `90°`); gamepad hot-plugging and DualSense radial deadzone / right-stick sensitivity tuning are enabled automatically.
+- **Controls & Display:** `Alt+Enter` toggles fullscreen/windowed mode; `F1` opens the live horizontal FOV slider (`75°–120°`, default `90°`); gamepad hot-plugging and DualSense radial deadzone / right-stick sensitivity tuning are enabled automatically.
 - **DualSense USB Haptics:** When a DualSense controller is connected over USB with its PipeWire `Pro Audio` profile active, close-range movement/impact foley is routed to the left/right voice-coil actuators (`c2`/`c3`) alongside a zero-latency leading-edge HID transient impulse.

@@ -344,8 +344,10 @@ static uint32_t sdl_sym_to_vk(SDL_Keycode sym)
     }
 }
 
-static int fov_overlay_f8, fov_overlay_lmb;
+static int fov_overlay_f8, fov_overlay_lmb, fov_overlay_open_flag;
+void rt_host_set_fov_overlay_open(int v) { fov_overlay_open_flag = v; }
 int rt_host_fov_overlay_toggle(void) { return fov_overlay_f8; }
+int rt_host_fov_overlay_open(void) { return fov_overlay_open_flag; }
 int rt_host_fov_overlay_lmb(void) { return fov_overlay_lmb; }
 
 static void pump_sdl(void)
@@ -377,7 +379,7 @@ static void pump_sdl(void)
                 }
                 break;
             }
-            if (!ev.key.repeat && ev.key.keysym.sym == SDLK_F8) { fov_overlay_f8 = !fov_overlay_f8; break; }
+            if (!ev.key.repeat && ev.key.keysym.sym == SDLK_F1) { fov_overlay_f8 = !fov_overlay_f8; break; }
             /* fallthrough */
         case SDL_KEYUP: {
             int down = (ev.type == SDL_KEYDOWN);
@@ -410,6 +412,7 @@ static void pump_sdl(void)
         case SDL_MOUSEBUTTONUP: {
             int down = (ev.type == SDL_MOUSEBUTTONDOWN);
             if (ev.button.button == SDL_BUTTON_LEFT) fov_overlay_lmb = down;
+            if (rt_host_fov_overlay_open()) break;
             int idx = ev.button.button == SDL_BUTTON_LEFT ? 0 : ev.button.button == SDL_BUTTON_RIGHT ? 1 : ev.button.button == SDL_BUTTON_MIDDLE ? 2 : -1;
             if (idx >= 0) rt_input_buttons[idx] = down ? 0x80 : 0;
             uint32_t msg = idx == 0 ? (down ? 0x0201 : 0x0202) : idx == 1 ? (down ? 0x0204 : 0x0205) : idx == 2 ? (down ? 0x0207 : 0x0208) : 0;
@@ -522,7 +525,7 @@ void *host_foreground_window(void) { return host_focus_window(); }
 int host_mouse_poll(int32_t *dx, int32_t *dy, uint8_t *buttons)
 {
     if (windows[0].used && windows[0].owner == gettid_linux()) pump_sdl();
-    int want_capture = main_sdl_win && host_focus_window() && !rt_user32_cursor_visible();
+    int want_capture = main_sdl_win && host_focus_window() && !rt_user32_cursor_visible() && !rt_host_fov_overlay_open();
     if (!want_capture) {
         if (mouse_captured) { SDL_SetRelativeMouseMode(SDL_FALSE); SDL_ShowCursor(SDL_ENABLE); mouse_captured = 0; }
         *dx = *dy = 0; rel_dx = rel_dy = 0; buttons[0] = buttons[1] = buttons[2] = 0;

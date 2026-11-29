@@ -54,8 +54,17 @@ static void d_CreateDevice(X86Ctx *ctx)
 }
 
 /* Mouse motion since the last read: the captured host mouse, else the window-message totals. */
+extern int rt_host_fov_overlay_open(void);
 static void mouse_take(int32_t *dx, int32_t *dy, int32_t *dz, uint8_t b[3])
 {
+    if (rt_host_fov_overlay_open()) {
+        int32_t hx, hy; uint8_t hb[3];
+        host_mouse_poll(&hx, &hy, hb);
+        rt_input_mouse[0] = rt_input_mouse[1] = rt_input_mouse[2] = 0;
+        memset(rt_input_buttons, 0, sizeof rt_input_buttons);
+        *dx = *dy = *dz = 0; b[0] = b[1] = b[2] = 0;
+        return;
+    }
     int32_t hx, hy;
     uint8_t hb[3];
     if (host_mouse_poll(&hx, &hy, hb)) { rt_input_mouse[0] += hx; rt_input_mouse[1] += hy; memcpy(rt_input_buttons, hb, 3); }

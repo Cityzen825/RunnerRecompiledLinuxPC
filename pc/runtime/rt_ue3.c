@@ -378,6 +378,7 @@ static struct {
 
 /* Called from Sleep: does its work on the game thread, at most twice a second. */
 extern int rt_host_fov_overlay_toggle(void);
+extern void rt_host_set_fov_overlay_open(int v);
 int rt_ue_is_settings_open(void);
 
 /* Raise default max gamepad right-stick turn/look speed by 1.45x without losing 16-bit precision */
@@ -431,6 +432,7 @@ void rt_ue_fov_tick(void)
             static float last_applied = 90.0f;
             float ang = ue_f32(o + fovs.pc_angle), des = ue_f32(o + fovs.pc_desired);
             int ui_active = rt_host_fov_overlay_toggle() || rt_ue_is_settings_open();
+            rt_host_set_fov_overlay_open(ui_active);
             if (ui_active || ang == base || ang == last_applied) ue_store_f32(o + fovs.pc_angle, fovs.fov);
             if (ui_active || des == base || des == last_applied) ue_store_f32(o + fovs.pc_desired, fovs.fov);
             last_applied = fovs.fov;
