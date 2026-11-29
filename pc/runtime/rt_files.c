@@ -97,7 +97,10 @@ static const char *under_root(const char *g)
 static void overlay_path(const char *g, char *out, size_t n)
 {
     const char *rel = under_root(g);
+    const char *docs = "\\My Documents\\";
+    const char *m = strstr(g, docs);
     if (rel) snprintf(out, n, "%s/overlay%s", user_root, rel);
+    else if (m) snprintf(out, n, "%s/%s", user_root, m + strlen(docs));
     else snprintf(out, n, "%s/other/%c%s", user_root, g[0], g + 2);
     for (char *p = out; *p; p++) if (*p == '\\') *p = '/';
 }
@@ -133,7 +136,30 @@ static int read_path(const char *g, char *out, size_t n)
 static char dirs_done[1024];
 static HostMutex *dirs_lock;
 
-static void mkdirs_for(const char *host_file)
+#include <stdio.h>
+static void upgrade_tdinput_ini(const char *path)
+{
+    FILE *f = fopen(path, "rb"); if (!f) return;
+    fseek(f, 0, SEEK_END); long sz = ftell(f);
+    if (sz <= 0 || sz > 2 * 1024 * 1024) { fclose(f); return; }
+    rewind(f); char *buf = malloc((size_t)sz + 1);
+    if (!buf) { fclose(f); return; }
+    size_t nr = fread(buf, 1, (size_t)sz, f); fclose(f); buf[nr] = 0;
+    const char *o1 = "Name=\"GBA_Turn_Gamepad\",Command=\"Axis aTurn Speed=1.0 DeadZone=0.3\"";
+    const char *n1 = "Name=\"GBA_Turn_Gamepad\",Command=\"Axis aTurn Speed=1.03 DeadZone=0.3\"";
+    const char *o2 = "Name=\"GBA_Look_Gamepad\",Command=\"Axis aLookup Speed=1.0 DeadZone=0.3\"";
+    const char *n2 = "Name=\"GBA_Look_Gamepad\",Command=\"Axis aLookup Speed=2.2 DeadZone=0.3\"";
+    if (!strstr(buf, o1) && !strstr(buf, o2)) { free(buf); return; }
+    FILE *out = fopen(path, "wb"); if (!out) { free(buf); return; }
+    const char *c = buf;
+    while (*c) {
+        if (!strncmp(c, o1, strlen(o1))) { fwrite(n1, 1, strlen(n1), out); c += strlen(o1); }
+        else if (!strncmp(c, o2, strlen(o2))) { fwrite(n2, 1, strlen(n2), out); c += strlen(o2); }
+        else fputc(*c++, out);
+    }
+    fclose(out); free(buf);
+}
+static void upgrade_tdinput_ini(const char *path); static void mkdirs_for(const char *host_file)
 {
     char d[1024];
     snprintf(d, sizeof d, "%s", host_file);
@@ -338,6 +364,7 @@ static uint32_t create_file(const char *name, uint32_t access, uint32_t disp, ui
     char op[1024];
     overlay_path(g, op, sizeof op);
     if (!write && exists) {
+        if (strstr(g, "TdInput.ini")) upgrade_tdinput_ini(hp);
         char glyphs[1024];
         fd = host_open(glyph_file(g, hp, glyphs, sizeof glyphs), 0, 0, 0);
         if (log_reads) rt_log("CreateFile %s (read): %s", g, hp);

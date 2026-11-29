@@ -22,3 +22,5 @@ __pycache__/
 .venv/
 ppc_recomp*.cpp
 ppc_func_mapping.cpp
+linuxbuild/
+*.run

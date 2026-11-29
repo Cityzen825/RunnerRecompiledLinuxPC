@@ -331,8 +331,16 @@ static void k_GetModuleFileNameW(X86Ctx *ctx)
 /* ---- process environment ---- */
 static uint32_t cmdline_a, cmdline_w, env_a, env_w;
 
-static void k_GetCommandLineA(X86Ctx *ctx) { if (!cmdline_a) cmdline_a = guest_cstr(GUEST_CMDLINE); RET(cmdline_a); }
-static void k_GetCommandLineW(X86Ctx *ctx) { if (!cmdline_w) cmdline_w = guest_wstr(GUEST_CMDLINE); RET(cmdline_w); }
+static const char *full_cmdline(void) {
+    static char buf[2304];
+    if (!buf[0]) {
+        const char *ex = getenv("ME_PC_ARGS");
+        snprintf(buf, sizeof buf, ex && *ex ? "%s %s" : "%s", GUEST_CMDLINE, ex ? ex : "");
+    }
+    return buf;
+}
+static void k_GetCommandLineA(X86Ctx *ctx) { if (!cmdline_a) cmdline_a = guest_cstr(full_cmdline()); RET(cmdline_a); }
+static void k_GetCommandLineW(X86Ctx *ctx) { if (!cmdline_w) cmdline_w = guest_wstr(full_cmdline()); RET(cmdline_w); }
 
 static const char env_block[] = "PATH=C:\\Windows\\system32;C:\\Windows\0SystemRoot=C:\\Windows\0\0";
 

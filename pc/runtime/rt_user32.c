@@ -289,6 +289,9 @@ static void track_input(uint32_t msg, uint32_t wp, uint32_t lp)
     if (msg == 0x0100 || msg == 0x0104 || msg == 0x0101 || msg == 0x0105) { /* WM_(SYS)KEYDOWN/UP */
         int down = msg == 0x0100 || msg == 0x0104;
         vk_down[wp & 0xFF] = (uint8_t)down;
+        if ((wp & 0xFF) == 0xA0 || (wp & 0xFF) == 0xA1) vk_down[0x10] = vk_down[0xA0] | vk_down[0xA1];
+        if ((wp & 0xFF) == 0xA4 || (wp & 0xFF) == 0xA5) vk_down[0x12] = vk_down[0xA4] | vk_down[0xA5];
+        if ((wp & 0xFF) == 0xA2 || (wp & 0xFF) == 0xA3) vk_down[0x11] = vk_down[0xA2] | vk_down[0xA3];
         uint32_t sc = ((lp >> 16) & 0x7F) | ((lp >> 17) & 0x80); /* scan code, 0x80 = extended key */
         rt_input_keys[sc & 0xFF] = down ? 0x80 : 0;
         return;
@@ -302,8 +305,8 @@ static void track_input(uint32_t msg, uint32_t wp, uint32_t lp)
         }
     if (msg == 0x0200 || (msg >= 0x0201 && msg <= 0x0208)) { /* WM_MOUSEMOVE and buttons: relative motion */
         int32_t x = (int16_t)(lp & 0xFFFF), y = (int16_t)(lp >> 16);
-        if (have_mouse) { rt_input_mouse[0] += x - last_mx; rt_input_mouse[1] += y - last_my; }
         last_mx = x; last_my = y; have_mouse = 1;
+        cursor_x = x; cursor_y = y;
     }
     if (msg == 0x020A) rt_input_mouse[2] += (int16_t)(wp >> 16); /* WM_MOUSEWHEEL */
 }
@@ -330,7 +333,8 @@ static int next_message(uint32_t m, int remove)
     return 0;
 }
 
-static void u_PeekMessageW(X86Ctx *ctx) { RET(next_message(ARG(0), (ARG(4) & 1) != 0)); }
+extern void rt_ue_fov_tick(void);
+static void u_PeekMessageW(X86Ctx *ctx) { rt_ue_fov_tick();  RET(next_message(ARG(0), (ARG(4) & 1) != 0)); }
 
 static void u_GetMessageW(X86Ctx *ctx)
 {
@@ -375,8 +379,19 @@ static void u_DefWindowProc(X86Ctx *ctx)
     RET(0);
 }
 
+extern int rt_host_fov_overlay_lmb(void);
+void rt_user32_get_cursor(int32_t *x, int32_t *y, int *lmb) { *x = cursor_x; *y = cursor_y; *lmb = vk_down[1] ? 1 : rt_host_fov_overlay_lmb(); }
 static void u_GetCursorPos(X86Ctx *ctx) { st32(ARG(0), (uint32_t)cursor_x); st32(ARG(0) + 4, (uint32_t)cursor_y); RET(1); }
-static void u_SetCursorPos(X86Ctx *ctx) { cursor_x = (int32_t)ARG(0); cursor_y = (int32_t)ARG(1); RET(1); }
+void host_set_cursor_pos(int32_t x, int32_t y);
+static void u_SetCursorPos(X86Ctx *ctx) {
+    cursor_x = (int32_t)ARG(0);
+    cursor_y = (int32_t)ARG(1);
+    host_set_cursor_pos(cursor_x, cursor_y);
+    RET(1);
+}
+static int set_cursor_on = 1;
+int rt_user32_cursor_visible(void) { return set_cursor_on && cursor_count >= 0; }
+static void u_SetCursor(X86Ctx *ctx) { int prev = set_cursor_on; set_cursor_on = (ARG(0) != 0); RET(prev ? 0x00030001u : 0); }
 static void u_ShowCursor(X86Ctx *ctx) { cursor_count += ARG(0) ? 1 : -1; RET((uint32_t)cursor_count); }
 
 static void u_GetCursorInfo(X86Ctx *ctx)
@@ -587,7 +602,7 @@ static const HleDef user32[] = {
     {"user32.dll", "LoadIconW", u_FakeHandle, 2},
     {"user32.dll", "LoadIconA", u_FakeHandle, 2},
     {"user32.dll", "LoadImageW", u_FakeHandle, 6},
-    {"user32.dll", "SetCursor", u_Zero, 1},
+    {"user32.dll", "SetCursor", u_SetCursor, 1},
     {"user32.dll", "ShowCursor", u_ShowCursor, 1},
     {"user32.dll", "GetCursorPos", u_GetCursorPos, 1},
     {"user32.dll", "SetCursorPos", u_SetCursorPos, 2},

@@ -368,7 +368,7 @@ static uint32_t ue_class(const char *name)
 static void ue_store_f32(uint32_t a, float f) { uint32_t u; memcpy(&u, &f, 4); st32(a, u); }
 
 static struct {
-    float fov;
+    float fov; int active;
     RtThread *game_thread;
     uint64_t next_ns;
     uint32_t cam_default, pc_angle, pc_desired, pc_default, cam_class, pc_class;
@@ -377,9 +377,13 @@ static struct {
 } fovs;
 
 /* Called from Sleep: does its work on the game thread, at most twice a second. */
+extern int rt_host_fov_overlay_toggle(void);
+int rt_ue_is_settings_open(void);
+
+/* Raise default max gamepad right-stick turn/look speed by 1.45x without losing 16-bit precision */
 void rt_ue_fov_tick(void)
 {
-    if (fovs.fov == 0 || rt_thread_self() != fovs.game_thread) return;
+    if (!fovs.active || rt_thread_self() != fovs.game_thread) return;
     uint64_t now = host_ticks_ns();
     if (now < fovs.next_ns) return;
     fovs.next_ns = now + 500000000ull;
@@ -424,8 +428,12 @@ void rt_ue_fov_tick(void)
                 if (cur != fovs.fov) fovs.seen[k].base = cur; /* the game set a new default */
                 base = fovs.seen[k].base;
             }
-            if (ue_f32(o + fovs.pc_angle) == base) ue_store_f32(o + fovs.pc_angle, fovs.fov);
-            if (ue_f32(o + fovs.pc_desired) == base) ue_store_f32(o + fovs.pc_desired, fovs.fov);
+            static float last_applied = 90.0f;
+            float ang = ue_f32(o + fovs.pc_angle), des = ue_f32(o + fovs.pc_desired);
+            int ui_active = rt_host_fov_overlay_toggle() || rt_ue_is_settings_open();
+            if (ui_active || ang == base || ang == last_applied) ue_store_f32(o + fovs.pc_angle, fovs.fov);
+            if (ui_active || des == base || des == last_applied) ue_store_f32(o + fovs.pc_desired, fovs.fov);
+            last_applied = fovs.fov;
             ue_store_f32(o + fovs.pc_default, fovs.fov);
             pcs++;
         }
@@ -445,11 +453,49 @@ void rt_ue_start_fov(void)
     float fov = (float)atof(v);
     if (fov < 40.0f || fov > 140.0f) { rt_log("ME_PC_FOV=%s: outside 40..140, ignored", v); return; }
     fovs.fov = fov;
+    fovs.active = 1;
 }
 
 /* From the app while the game runs: the next tick writes it. The running game keeps its controller's
    FOVAngle in step because the old value counts as that controller's default (see the tick). */
-void rt_ue_set_fov(float degrees) { if (degrees >= 40.0f && degrees <= 140.0f) fovs.fov = degrees; }
+void rt_ue_set_fov(float degrees) {
+    if (degrees >= 1.0f && degrees <= 160.0f) {
+        fovs.fov = degrees;
+        fovs.active = 1;
+        fovs.next_ns = 0;
+    }
+}
+float rt_ue_get_fov(void) { return fovs.active ? fovs.fov : 90.0f; }
+int rt_ue_is_settings_open(void) {
+    if (!ue_objs_array) return 0;
+    static uint32_t ui_cls, scenes_off;
+    static uint64_t next_scan;
+    static int cached;
+    uint64_t now = host_ticks_ns();
+    if (now < next_scan) return cached;
+    next_scan = now + 100000000ull;
+    if (!ui_cls) {
+        ui_cls = ue_class("UIInteraction");
+        scenes_off = ue_prop_offset("UIInteraction", "ActiveScenes");
+    }
+    if (!ui_cls || !scenes_off) return 0;
+    uint32_t n = ld32(ue_objs_array + 4), d = ld32(ue_objs_array);
+    int open = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        uint32_t o = ld32(d + 4 * i);
+        if (!o || ld32(o + 0x34) != ui_cls) continue;
+        uint32_t sd = ld32(o + scenes_off), sn = ld32(o + scenes_off + 4);
+        if (!ue_ok(sd) || sn > 64) continue;
+        for (uint32_t j = 0; j < sn; j++) {
+            uint32_t sc = ld32(sd + 4 * j);
+            const char *nm = sc ? ue_obj_name(sc) : NULL;
+            if (nm && (strstr(nm, "VideoSettings") || strstr(nm, "GameSettings") || strstr(nm, "Options") || strstr(nm, "Pause")))
+                open = 1;
+        }
+    }
+    cached = open;
+    return open;
+}
 
 /* ---- ME_PC_UE_BONES=1: diagnostics of skeletal poses (game thread, every 2 s). For every
    SkeletalMeshComponent: bones whose SpaceBases matrix is not finite or far out, LocalAtoms with

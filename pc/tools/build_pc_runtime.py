@@ -143,6 +143,7 @@ def main():
     ap.add_argument("--regen", action="store_true", help="regenerate the lifted C even if present")
     ap.add_argument("--regen-only", help="comma-separated module tags to regenerate")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 8)
+    ap.add_argument("--linux", action="store_true")
     ap.add_argument("--android", metavar="NDK", help="build libmepc.so for Android ARM64 with this NDK "
                     "(the lifted C is generated with --toolchain's LLVM as usual)")
     args = ap.parse_args()
@@ -152,6 +153,12 @@ def main():
     gen_root = os.path.join(args.work, "gen")
     obj_root = os.path.join(args.work, "obj")
     host_file = "rt_host_win.c"
+    if args.linux:
+        bindir = args.toolchain
+        cc = "clang"
+        extra = ("-march=x86-64-v3", "-g1")
+        obj_root = os.path.join(args.work, "obj-linux")
+        host_file = "rt_host_linux.c"
     if args.android:
         # one prebuilt folder per NDK: windows-x86_64, linux-x86_64 or darwin-x86_64
         found = glob.glob(os.path.join(glob.escape(args.android), "toolchains", "llvm", "prebuilt", "*", "bin", "clang*"))
@@ -212,6 +219,17 @@ def main():
     if errors:
         sys.exit(f"{errors} files failed to compile")
 
+    if args.linux:
+        exe = os.path.join(args.work, "bin-linux", "me_pc")
+        os.makedirs(os.path.dirname(exe), exist_ok=True)
+        rsp = os.path.join(obj_root, "link.rsp")
+        with open(rsp, "w") as fp:
+            for j in jobs:
+                fp.write(j[1].replace("\\", "/") + "\n")
+        sdl_libs = subprocess.check_output(["sdl2-config", "--libs"], text=True).split()
+        subprocess.run([cc, f"@{rsp}", "-o", exe, "-fuse-ld=lld", "-rdynamic", "-pthread", "-ldl", "-lm", *sdl_libs], check=True)
+        print(f"built {exe} in {time.time() - t0:.0f} s")
+        return
     if args.android:
         lib = os.path.join(args.work, "bin-android", "libmepc.so")
         os.makedirs(os.path.dirname(lib), exist_ok=True)

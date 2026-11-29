@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+
 #define ARG(i) rt_arg(ctx, i)
 #define RET(v) (ctx->eax = (uint32_t)(v))
 #define DI_OK 0u
@@ -89,25 +90,34 @@ static void v_GetDeviceData(X86Ctx *ctx)
     uint32_t room = io ? ld32(io) : 0, n = 0;
     static uint8_t prev[3];
     static uint32_t seq;
-    if (kind == K_MOUSE && !(flags & 1)) { /* DIGDD_PEEK leaves the data: report none */
+    static uint32_t q_ofs[64], q_val[64];
+    static uint32_t q_head, q_tail;
+    if (kind == K_MOUSE) {
         int32_t dx, dy, dz;
         uint8_t b[3];
         mouse_take(&dx, &dy, &dz, b);
-        uint32_t ev[6][2];
-        uint32_t k = 0;
-        if (dx) { ev[k][0] = 0; ev[k][1] = (uint32_t)dx; k++; }
-        if (dy) { ev[k][0] = 4; ev[k][1] = (uint32_t)dy; k++; }
-        if (dz) { ev[k][0] = 8; ev[k][1] = (uint32_t)dz; k++; }
-        for (int i = 0; i < 3; i++)
-            if (b[i] != prev[i]) { ev[k][0] = 12u + (uint32_t)i; ev[k][1] = b[i]; k++; prev[i] = b[i]; }
-        if (k && getenv("ME_PC_LOG_INPUT")) rt_log("DirectInput mouse: %u events (dx %d dy %d dz %d), room %u", k, dx, dy, dz, room);
-        uint32_t now = (uint32_t)(host_ticks_ns() / 1000000u);
-        for (uint32_t i = 0; i < k && n < room; i++, n++) {
-            if (!out) continue;
-            uint32_t e = out + n * cb;
-            memset(rt_ptr(e), 0, cb);
-            st32(e, ev[i][0]); st32(e + 4, ev[i][1]); st32(e + 8, now); st32(e + 12, ++seq);
+        if (dx && q_tail - q_head < 64) { q_ofs[q_tail & 63] = 0; q_val[q_tail & 63] = (uint32_t)dx; q_tail++; }
+        if (dy && q_tail - q_head < 64) { q_ofs[q_tail & 63] = 4; q_val[q_tail & 63] = (uint32_t)dy; q_tail++; }
+        if (dz && q_tail - q_head < 64) { q_ofs[q_tail & 63] = 8; q_val[q_tail & 63] = (uint32_t)dz; q_tail++; }
+        for (int i = 0; i < 3; i++) {
+            if (b[i] != prev[i] && q_tail - q_head < 64) {
+                q_ofs[q_tail & 63] = 12u + (uint32_t)i;
+                q_val[q_tail & 63] = b[i];
+                q_tail++;
+                prev[i] = b[i];
+            }
         }
+        uint32_t now = (uint32_t)(host_ticks_ns() / 1000000u);
+        uint32_t avail = q_tail - q_head;
+        for (uint32_t i = 0; i < avail && n < room; i++, n++) {
+            uint32_t idx = (q_head + i) & 63;
+            if (out) {
+                uint32_t e = out + n * cb;
+                memset(rt_ptr(e), 0, cb);
+                st32(e, q_ofs[idx]); st32(e + 4, q_val[idx]); st32(e + 8, now); st32(e + 12, ++seq);
+            }
+        }
+        if (!(flags & 1u)) q_head += n; /* consume unless DIGDD_PEEK */
     }
     if (io) st32(io, n);
     RET(DI_OK);

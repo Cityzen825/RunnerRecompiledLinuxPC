@@ -115,6 +115,13 @@ int main(int argc, char **argv)
     rt_physx_support_register();
     rt_dinput_register();
     rt_openal_register();
+    if (argc > 4) {
+        char extra[2048] = {0};
+        size_t pos = 0;
+        for (int i = 4; i < argc && pos + 2 < sizeof extra; i++)
+            pos += (size_t)snprintf(extra + pos, sizeof extra - pos, "%s%s", i > 4 ? " " : "", argv[i]);
+        setenv("ME_PC_ARGS", extra, 1);
+    }
     snprintf(path, sizeof path, "%s/..", argv[1]);
     rt_fs_init(path, argc > 3 ? argv[3] : "pc-user");
 

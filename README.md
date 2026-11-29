@@ -106,3 +106,41 @@ game data and build outputs stay in a private `work/` folder and are never commi
 *Mirror's Edge* is a trademark of Electronic Arts. RunnerRecompiled is an independent fan
 project; it is not affiliated with, endorsed by or sponsored by EA or DICE. The game title is
 used only to say which game this project works with.
+
+## Native Linux x86-64 Build
+
+You can also compile `RunnerRecompiled` into a native Linux x86-64 binary (`me_pc`) backed by DXVK Native and SDL2.
+
+### Prerequisites
+
+- **Toolchain & libraries:** `clang`, `lld`, `llvm-devel` (`libLLVM*.so`), `python3`, `SDL2-devel`, and `libdxvk_d3d9.so` (built with `DXVK_WSI_DRIVER=SDL2`).
+- **Game & redistributable DLLs:** A GOG copy of *Mirror's Edge*, `msvcr80.dll` / `msvcp80.dll` (VC++ 2005 SP1 x86), and `PhysXCore.dll` / `PhysXCooking.dll` (PhysX 2.8.x).
+
+### Full Build
+
+```bash
+python3 pc/tools/build_linux.py \
+  --game "/path/to/Mirror's Edge" \
+  --crt "/path/to/vc2005_crt" \
+  --physx "/path/to/physx" \
+  --llvm "/usr/lib64" \
+  --workspace linuxbuild
+```
+
+The native executable is written to `linuxbuild/work/pc-recomp/bin-linux/me_pc`.
+
+### Incremental Runtime Rebuild
+
+After editing C files in `pc/runtime/`, recompile only the changed objects in ~1 second:
+
+```bash
+cd linuxbuild
+rm -f work/pc-recomp/obj-linux/runtime/<changed_file>.o
+python3 -I ../pc/tools/build_pc_runtime.py --toolchain /usr/lib64 --work work/pc-recomp --linux
+```
+
+### Running & Linux Features
+
+- **Launch:** Run `MirrorsEdge-Linux.sh -nostartupmovies` (sets `DXVK_WSI_DRIVER=SDL2`, `ME_PC_CPUS=4`, and stores saves/configs in `~/.local/share/RunnerRecompiled`).
+- **Controls & Display:** `Alt+Enter` toggles fullscreen/windowed mode; `F8` opens the live horizontal FOV slider (`75°–120°`, default `90°`); gamepad hot-plugging and DualSense radial deadzone / right-stick sensitivity tuning are enabled automatically.
+- **DualSense USB Haptics:** When a DualSense controller is connected over USB with its PipeWire `Pro Audio` profile active, close-range movement/impact foley is routed to the left/right voice-coil actuators (`c2`/`c3`) alongside a zero-latency leading-edge HID transient impulse.

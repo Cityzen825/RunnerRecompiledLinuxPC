@@ -31,6 +31,7 @@ static void c_CreateChannelDesc(X86Ctx *ctx)
 
 static void s_Invalid(X86Ctx *ctx) { RET(0xFFFFFFFFu); }  /* INVALID_HANDLE_VALUE / SOCKET_ERROR */
 static void s_False(X86Ctx *ctx) { RET(0); }
+static void s_Netbios(X86Ctx *ctx) { uint32_t n = ARG(0); if (n) { st8(n + 1, 0x05); st8(n + 49, 0x05); } RET(0x05); }
 static void s_True(X86Ctx *ctx) { RET(1); }
 static void s_htons(X86Ctx *ctx) { uint32_t v = ARG(0) & 0xFFFF; RET(((v & 0xFF) << 8) | (v >> 8)); }
 static void s_htonl(X86Ctx *ctx) { uint32_t v = ARG(0); RET((v >> 24) | ((v >> 8) & 0xFF00u) | ((v << 8) & 0xFF0000u) | (v << 24)); }
@@ -109,6 +110,7 @@ static const HleDef physx_support[] = {
     /* Overlapped Winsock: there are no sockets, so every request fails (WSAGetLastError: WSAENETDOWN). */
     {"ws2_32.dll", "WSARecv", s_Invalid, 7}, {"ws2_32.dll", "WSARecvFrom", s_Invalid, 9},
     {"ws2_32.dll", "WSAIoctl", s_Invalid, 9}, {"ws2_32.dll", "WSAGetOverlappedResult", s_False, 5},
+    {"netapi32.dll", "Netbios", s_Netbios, 1},
 };
 
 void rt_physx_support_register(void) { rt_hle_register(physx_support, sizeof physx_support / sizeof *physx_support); }

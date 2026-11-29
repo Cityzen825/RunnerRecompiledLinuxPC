@@ -1,3 +1,4 @@
+#include <stdio.h>
 /* Guest->host Direct3D 9 bridge: proxies, guest vtables and the methods that cannot be generated
    (pointer-carrying structs, Lock/Unlock, IUnknown). See rt_d3d9.h for the proxy layout. */
 #include "rt_d3d9.h"
@@ -232,6 +233,8 @@ typedef struct {
     uint32_t windowed, auto_depth, depth_format, flags, refresh, interval;
 } HostPresent;
 
+static uint32_t last_bb_w = 2560, last_bb_h = 1440;
+void d3d_get_bb_size(int *w, int *h) { *w = (int)last_bb_w; *h = (int)last_bb_h; }
 static void pp_in(uint32_t g, HostPresent *p, int force_windowed)
 {
     p->w = ld32(g); p->h = ld32(g + 4); p->format = ld32(g + 8); p->count = ld32(g + 12);
@@ -244,7 +247,7 @@ static void pp_in(uint32_t g, HostPresent *p, int force_windowed)
            p->flags, p->refresh, p->interval);
     {
         extern void rt_ue_set_buffer_size(uint32_t width, uint32_t height);
-        rt_ue_set_buffer_size(p->w, p->h);
+        rt_ue_set_buffer_size(p->w, p->h); if (p->w >= 640 && p->h >= 360) { last_bb_w = p->w; last_bb_h = p->h; }
     }
     if (force_windowed && !p->windowed) {
         /* Bring-up on the PC: never take over the user's display. */
@@ -266,12 +269,14 @@ static void pp_out(uint32_t g, const HostPresent *p)
 void host_wait_window(void);
 typedef uint32_t (D3D_CALL *FnCreateDevice)(void *, uint32_t, uint32_t, void *, uint32_t, HostPresent *, void **);
 
+extern void host_promote_main_window(void *hwnd);
 void d3d_special_CreateDevice(X86Ctx *ctx)
 {
     void *self = d3d_host(ARG(0)), *dev = NULL;
     uint32_t flags = ARG(4);
     HostPresent p;
     pp_in(ARG(5), &p, 1);
+    host_promote_main_window(p.hwnd);
     host_wait_window(); /* Android: no surface while the screen is off */
     uint32_t hr = ((FnCreateDevice)D3D_VT(self)[D3D_IDX_IDirect3D9_CreateDevice])(
         self, ARG(1), ARG(2), d3d_host_hwnd(ARG(3)), flags | 0x4 /* MULTITHREADED */, &p, &dev);
@@ -551,4 +556,153 @@ void d3d_special_Unlock(X86Ctx *ctx)
     int vb = d3d_iface(proxy) == D3D_IDirect3DVertexBuffer9;
     stage_end(self, 0);
     RET(CALL(self, vb ? D3D_IDX_IDirect3DVertexBuffer9_Unlock : D3D_IDX_IDirect3DIndexBuffer9_Unlock, Fn0));
+}
+
+typedef struct { int32_t x1, y1, x2, y2; } D3DRectHost;
+typedef uint32_t (D3D_CALL *FnClear)(void *, uint32_t, const D3DRectHost *, uint32_t, uint32_t, float, uint32_t);
+
+extern void rt_ue_set_fov(float degrees);
+extern float rt_ue_get_fov(void);
+extern int rt_ue_is_settings_open(void);
+extern void rt_user32_get_cursor(int32_t *x, int32_t *y, int *lmb);
+extern int rt_host_fov_overlay_toggle(void);
+
+static int fov_loaded;
+static void fov_load_cfg(void)
+{
+    if (fov_loaded) return;
+    fov_loaded = 1;
+    const char *home = getenv("HOME");
+    if (!home) return;
+    char path[1024];
+    snprintf(path, sizeof path, "%s/.local/share/RunnerRecompiled/fov.txt", home);
+    FILE *f = fopen(path, "r");
+    if (f) {
+        float v = 0;
+        if (fscanf(f, "%f", &v) == 1 && v >= 1.0f && v <= 160.0f) rt_ue_set_fov(v);
+        fclose(f);
+    }
+}
+
+static void fov_save_cfg(float v)
+{
+    const char *home = getenv("HOME");
+    if (!home) return;
+    char path[1024];
+    snprintf(path, sizeof path, "%s/.local/share/RunnerRecompiled/fov.txt", home);
+    FILE *f = fopen(path, "w");
+    if (f) { fprintf(f, "%.1f\n", v); fclose(f); }
+}
+
+static void draw_rect(void *dev, FnClear clr, int x, int y, int w, int h, uint32_t argb)
+{
+    if (w <= 0 || h <= 0) return;
+    D3DRectHost r = { x, y, x + w, y + h };
+    clr(dev, 1, &r, 1, argb, 1.0f, 0);
+}
+
+static void draw_glyph(void *dev, FnClear clr, char ch, int x, int y, int s, uint32_t argb)
+{
+    static const struct { char c; uint8_t r[7]; } font[] = {
+        {'0', {0x0E,0x11,0x13,0x15,0x19,0x11,0x0E}},
+        {'1', {0x04,0x0C,0x04,0x04,0x04,0x04,0x0E}},
+        {'2', {0x0E,0x11,0x01,0x02,0x04,0x08,0x1F}},
+        {'3', {0x1F,0x02,0x04,0x02,0x01,0x11,0x0E}},
+        {'4', {0x02,0x06,0x0A,0x12,0x1F,0x02,0x02}},
+        {'5', {0x1F,0x10,0x1E,0x01,0x01,0x11,0x0E}},
+        {'6', {0x06,0x08,0x10,0x1E,0x11,0x11,0x0E}},
+        {'7', {0x1F,0x01,0x02,0x04,0x08,0x08,0x08}},
+        {'8', {0x0E,0x11,0x11,0x0E,0x11,0x11,0x0E}},
+        {'9', {0x0E,0x11,0x11,0x0F,0x01,0x02,0x0C}},
+        {'F', {0x1F,0x10,0x10,0x1E,0x10,0x10,0x10}},
+        {'O', {0x0E,0x11,0x11,0x11,0x11,0x11,0x0E}},
+        {'V', {0x11,0x11,0x11,0x11,0x11,0x0A,0x04}},
+        {'R', {0x1E,0x11,0x11,0x1E,0x14,0x12,0x11}},
+        {'E', {0x1F,0x10,0x10,0x1E,0x10,0x10,0x1F}},
+        {'S', {0x0F,0x10,0x10,0x0E,0x01,0x01,0x1E}},
+        {'T', {0x1F,0x04,0x04,0x04,0x04,0x04,0x04}},
+    };
+    const uint8_t *rows = NULL;
+    for (size_t i = 0; i < sizeof font / sizeof font[0]; i++)
+        if (font[i].c == ch) { rows = font[i].r; break; }
+    if (!rows) return;
+    for (int row = 0; row < 7; row++)
+        for (int col = 0; col < 5; col++)
+            if (rows[row] & (1u << (4 - col)))
+                draw_rect(dev, clr, x + col * s, y + row * s, s, s, argb);
+}
+
+static void draw_text(void *dev, FnClear clr, const char *txt, int x, int y, int s, uint32_t argb)
+{
+    for (; *txt; txt++, x += s * 6)
+        if (*txt != ' ') draw_glyph(dev, clr, *txt, x, y, s, argb);
+}
+
+void d3d_draw_fov_overlay(void *dev)
+{
+    fov_load_cfg();
+    int show = rt_ue_is_settings_open() || rt_host_fov_overlay_toggle();
+    if (!show || !dev) return;
+
+    FnClear clr = (FnClear)D3D_VT(dev)[43];
+    if (!clr) return;
+
+    int bw = (int)last_bb_w, bh = (int)last_bb_h;
+    int pw = 520, ph = 84;
+    int px = (bw - pw) / 2;
+    int py = bh - ph - 36;
+
+    int tx = px + 24, ty = py + 48, tw = 348, th = 10;
+    int rx = px + pw - 108, ry = py + 38, rw = 84, rh = 26;
+
+    int32_t mx = 0, my = 0;
+    int lmb = 0;
+    rt_user32_get_cursor(&mx, &my, &lmb);
+
+    static int dragging;
+    static float last_saved = -1.0f;
+    if (!lmb) {
+        if (dragging) {
+            float cur = rt_ue_get_fov();
+            if (cur != last_saved) { fov_save_cfg(cur); last_saved = cur; }
+        }
+        dragging = 0;
+    } else {
+        if (dragging || (mx >= tx - 14 && mx <= tx + tw + 14 && my >= ty - 16 && my <= ty + th + 16)) {
+            dragging = 1;
+            float t = (float)(mx - tx) / (float)tw;
+            if (t < 0.0f) t = 0.0f;
+            if (t > 1.0f) t = 1.0f;
+            float nf = (float)((int)(1.0f + t * 159.0f + 0.5f));
+            rt_ue_set_fov(nf);
+        } else if (mx >= rx && mx <= rx + rw && my >= ry && my <= ry + rh) {
+            rt_ue_set_fov(90.0f);
+            if (last_saved != 90.0f) { fov_save_cfg(90.0f); last_saved = 90.0f; }
+        }
+    }
+
+    float fov = rt_ue_get_fov();
+    float frac = (fov - 1.0f) / 159.0f;
+    if (frac < 0.0f) frac = 0.0f;
+    if (frac > 1.0f) frac = 1.0f;
+    int fill_w = (int)(frac * (float)tw);
+
+    draw_rect(dev, clr, px - 2, py - 2, pw + 4, ph + 4, 0xFFFFFFFFu);
+    draw_rect(dev, clr, px, py, pw, ph, 0xFF141619u);
+    draw_rect(dev, clr, px, py, pw, 4, 0xFFE51919u);
+
+    char num[16];
+    snprintf(num, sizeof num, "%d", (int)(fov + 0.5f));
+    draw_text(dev, clr, "FOV", px + 24, py + 14, 2, 0xFFFFFFFFu);
+    draw_text(dev, clr, num, px + 72, py + 14, 2, 0xFFE51919u);
+
+    draw_rect(dev, clr, tx, ty, tw, th, 0xFF3A3F47u);
+    draw_rect(dev, clr, tx, ty, fill_w, th, 0xFFE51919u);
+    draw_rect(dev, clr, tx + fill_w - 6, ty - 7, 12, th + 14, 0xFFFFFFFFu);
+
+    draw_rect(dev, clr, rx, ry, rw, rh, 0xFF2B3038u);
+    draw_text(dev, clr, "RESET", rx + 13, ry + 6, 2, 0xFFFFFFFFu);
+
+    draw_rect(dev, clr, mx - 4, my - 4, 9, 9, 0xFFE51919u);
+    draw_rect(dev, clr, mx - 2, my - 2, 5, 5, 0xFFFFFFFFu);
 }

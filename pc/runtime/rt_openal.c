@@ -106,6 +106,103 @@ static void init_once(void)
     context_obj = rt_heap_alloc(16, 1);
 }
 
+static int ci_has(const char *hay, const char *ndl)
+{
+    if (!hay || !*hay) return 0;
+    size_t nl = strlen(ndl);
+    for (const char *p = hay; *p; p++) {
+        size_t i = 0;
+        while (i < nl && p[i]) {
+            char a = p[i], b = ndl[i];
+            if (a >= 'A' && a <= 'Z') a += 32;
+            if (b >= 'A' && b <= 'Z') b += 32;
+            if (a != b) break;
+            i++;
+        }
+        if (i == nl) return 1;
+    }
+    return 0;
+}
+extern void host_haptic_audio_push(const int16_t *out4, uint32_t frames);
+extern void host_pad_impulse(uint16_t low_freq, uint16_t high_freq, uint32_t ms);
+static float hapticbuf[2 * 4096];
+
+static int is_haptic_foley(const Source *s, const Buffer *b)
+{
+    if (!s || !b || b->radio || s->looping || s->gain < 0.02f) return 0;
+    if (s->nqueue > 1) return 0;
+    uint32_t dur_ms = (b->frames * 1000u) / (b->freq ? b->freq : 22050u);
+    if (dur_ms < 18u || dur_ms > 900u) return 0;
+
+    const char *nm = b->name;
+    /* Exclude UI, menus, music, voice, and distant environmental ambiance */
+    if (ci_has(nm, "ui_") || ci_has(nm, "menu") || ci_has(nm, "hud") || ci_has(nm, "click") ||
+        ci_has(nm, "mus") || ci_has(nm, "stinger") || ci_has(nm, "vo_") || ci_has(nm, "a_vo") ||
+        ci_has(nm, "dialog") || ci_has(nm, "wind") || ci_has(nm, "heli") || ci_has(nm, "chopper") ||
+        ci_has(nm, "traffic") || ci_has(nm, "siren")) return 0;
+
+    /* Only Faith's own close-range foley & impacts (ignore distant world sounds) */
+    if (!s->relative) {
+        float dx = s->pos[0] - listener.pos[0];
+        float dy = s->pos[1] - listener.pos[1];
+        float dz = s->pos[2] - listener.pos[2];
+        float d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > 450.0f * 450.0f) return 0;
+    }
+    return 1;
+}
+
+static float clampf(float v, float lo, float hi);
+static void push_dualsense_usb_haptics(const float *hbuf, uint32_t frames)
+{
+    static float lp1_l, lp2_l, lp1_r, lp2_r, dc_l, dc_r, env;
+    static int step_side, log_checked, log_on;
+    static uint32_t step_cooldown, tap_samples;
+    static int16_t out4[4 * 4096];
+    if (!log_checked) { log_checked = 1; log_on = getenv("ME_PC_LOG_HAPTICS") != NULL; }
+    const float a_lp = 0.35f;
+    const float a_dc = 0.994f;
+    const float gain = 15.0f;
+
+    for (uint32_t i = 0; i < frames; i++) {
+        float in_l = hbuf[2 * i];
+        float in_r = hbuf[2 * i + 1];
+        float peak = fabsf(in_l) > fabsf(in_r) ? fabsf(in_l) : fabsf(in_r);
+        if (step_cooldown > 0) step_cooldown--;
+        if (peak > 0.03f && step_cooldown == 0) {
+            step_side ^= 1;
+            step_cooldown = 5280;
+            tap_samples = 2640;
+            if (log_on) rt_log("Haptic: tap %s (peak %.2f)", step_side ? "LEFT" : "RIGHT", peak);
+        }
+        env = peak > env ? peak : env * 0.9990f;
+
+        float gate = 0.0f;
+        if (tap_samples > 0) {
+            gate = tap_samples > 1200 ? 1.0f : (float)tap_samples / 1200.0f;
+            tap_samples--;
+        }
+
+        lp1_l += a_lp * (in_l - lp1_l);
+        lp2_l += a_lp * (lp1_l - lp2_l);
+        float hp_l = (lp2_l - dc_l) * gate; dc_l = lp2_l * (1.0f - a_dc) + dc_l * a_dc;
+
+        lp1_r += a_lp * (in_r - lp1_r);
+        lp2_r += a_lp * (lp1_r - lp2_r);
+        float hp_r = (lp2_r - dc_r) * gate; dc_r = lp2_r * (1.0f - a_dc) + dc_r * a_dc;
+
+        float pan_l = step_side ? 1.25f : 0.35f;
+        float pan_r = step_side ? 0.35f : 1.25f;
+        float vl = clampf(hp_l * gain * pan_l, -1.0f, 1.0f) * 32767.0f;
+        float vr = clampf(hp_r * gain * pan_r, -1.0f, 1.0f) * 32767.0f;
+        out4[4 * i + 0] = 0;
+        out4[4 * i + 1] = 0;
+        out4[4 * i + 2] = (int16_t)lrintf(vl);
+        out4[4 * i + 3] = (int16_t)lrintf(vr);
+    }
+    host_haptic_audio_push(out4, frames);
+}
+
 static void mix(int16_t *out, uint32_t frames);
 
 /* Host output, started by the first alcOpenDevice or waveOutOpen. */
@@ -242,7 +339,7 @@ static void mix_waves(uint32_t frames)
     for (int d = 0; d < MAX_WAVE; d++) {
         WaveDev *w = &waves[d];
         if (!w->used || w->paused || w->bits != 16) continue;
-        float gl = (w->volume & 0xFFFF) / 65535.0f, gr = (w->volume >> 16) / 65535.0f;
+        float gl = ((w->volume & 0xFFFF) / 65535.0f) * 7.0f, gr = ((w->volume >> 16) / 65535.0f) * 7.0f;
         double step = (double)w->rate / OUT_RATE;
         for (uint32_t i = 0; i < frames && w->nhdr; i++) {
             uint32_t h = w->hdr[0], data = ld32(h), len = ld32(h + 4) / (2 * w->channels);
@@ -338,17 +435,31 @@ static void mix(int16_t *out, uint32_t frames)
 {
     if (frames > 4096) frames = 4096;
     memset(mixbuf, 0, sizeof(float) * 2 * frames);
+    memset(hapticbuf, 0, sizeof(float) * 2 * frames);
     int radio = host_audio_radio_active();
     if (radio) memset(radiobuf, 0, sizeof(float) * 2 * frames);
     host_lock(al_lock);
     for (int i = 1; i < MAX_OBJ; i++)
         if (sources[i].used && sources[i].state == AL_PLAYING && sources[i].nqueue) {
-            mix_to = radio && buffers[sources[i].queue[sources[i].cur]].radio ? radiobuf : mixbuf;
+            Buffer *cb = &buffers[sources[i].queue[sources[i].cur]];
+            int is_rad = radio && cb->radio;
+            mix_to = is_rad ? radiobuf : mixbuf;
+            uint32_t saved_cur = sources[i].cur, saved_proc = sources[i].processed, saved_state = sources[i].state;
+            double saved_frac = sources[i].frac;
+            float saved_lp0 = sources[i].lp[0], saved_lp1 = sources[i].lp[1];
             mix_source(&sources[i], frames);
+            if (!is_rad && is_haptic_foley(&sources[i], cb)) {
+                sources[i].cur = saved_cur; sources[i].processed = saved_proc;
+                sources[i].state = saved_state; sources[i].frac = saved_frac;
+                sources[i].lp[0] = saved_lp0; sources[i].lp[1] = saved_lp1;
+                mix_to = hapticbuf;
+                mix_source(&sources[i], frames);
+            }
         }
     mix_to = mixbuf;
     mix_waves(frames);
     host_unlock(al_lock);
+    push_dualsense_usb_haptics(hapticbuf, frames);
     if (radio) {
         static int16_t pcm[2 * 4096];
         for (uint32_t i = 0; i < 2 * frames; i++) pcm[i] = (int16_t)lrintf(clampf(radiobuf[i] * RADIO_GAIN, -1, 1) * 32767);
@@ -626,10 +737,53 @@ static void a_GetSource3i(X86Ctx *ctx)
     for (int k = 0; k < 3; k++) if (ARG(2 + k)) st32(ARG(2 + k), (uint32_t)(int32_t)v[k]);
 }
 
+static void fire_leading_edge_impulse(Source *s)
+{
+    if (!s || !s->nqueue) return;
+    Buffer *b = buf(s->queue[s->cur]);
+    if (!is_haptic_foley(s, b) || !b->pcm || !b->frames) return;
+    static uint32_t last_imp_ms;
+    static int imp_side;
+    uint32_t now = (uint32_t)(host_ticks_ns() / 1000000ull);
+    if (now - last_imp_ms < 105u) return;
+
+    uint32_t step = b->frames > 1024 ? b->frames / 1024 : 1;
+    uint64_t energy = 0, diff = 0;
+    int16_t prev = 0;
+    for (uint32_t i = 0; i < b->frames; i += step) {
+        int16_t v = b->pcm[i * b->channels];
+        int a = v < 0 ? -v : v;
+        int d = v - prev; if (d < 0) d = -d;
+        energy += (uint32_t)a; diff += (uint32_t)d; prev = v;
+    }
+    uint32_t avg = (uint32_t)(energy / (b->frames / step + 1));
+    if (avg < 1200u) return;
+
+    last_imp_ms = now;
+    imp_side ^= 1;
+    int bright = diff > energy;
+    float g = s->gain > 1.2f ? 1.2f : s->gain;
+    uint32_t lo = (uint32_t)((bright ? 0x1800 : 0x4200) * g * (imp_side ? 1.2f : 0.6f));
+    uint32_t hi = (uint32_t)((bright ? 0x8400 : 0x4800) * g * (imp_side ? 0.6f : 1.2f));
+    if (lo > 0xFFFFu) lo = 0xFFFFu;
+    if (hi > 0xFFFFu) hi = 0xFFFFu;
+    host_pad_impulse((uint16_t)lo, (uint16_t)hi, bright ? 16u : 22u);
+}
+
 static void play(Source *s)
 {
     if (!s->nqueue) { s->state = AL_STOPPED; return; }
-    if (s->state != AL_PAUSED) { s->cur = 0; s->processed = 0; s->frac = 0; s->lp[0] = s->lp[1] = 0; }
+    if (s->nqueue > 1) {
+        if (s->state == AL_PLAYING) return;
+        if (s->state == AL_STOPPED) {
+            if (s->processed >= s->nqueue) return;
+            s->cur = s->processed;
+            s->frac = 0;
+        }
+    } else if (s->state != AL_PAUSED) {
+        s->cur = 0; s->processed = 0; s->frac = 0; s->lp[0] = s->lp[1] = 0;
+    }
+    fire_leading_edge_impulse(s);
     s->state = AL_PLAYING;
 }
 

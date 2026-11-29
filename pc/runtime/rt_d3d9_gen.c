@@ -159,9 +159,11 @@ static void IDirect3DDevice9_GetNumberOfSwapChains(X86Ctx *ctx)
     ctx->eax = r;
 }
 
+extern void d3d_draw_fov_overlay(void *dev);
 static void IDirect3DDevice9_Present(X86Ctx *ctx)
 {
     void *self = d3d_host(ARG(0));
+    d3d_draw_fov_overlay(self);
     uint32_t r = ((uint32_t (D3D_CALL *)(void *, void *, void *, void *, void *))D3D_VT(self)[17])(self, D3D_PTR(ARG(1)), D3D_PTR(ARG(2)), d3d_host_hwnd(ARG(3)), D3D_PTR(ARG(4)));
     ctx->eax = r;
 }

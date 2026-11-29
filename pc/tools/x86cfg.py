@@ -18,11 +18,17 @@ K_NONE, K_CALL, K_CALL_IND, K_CALL_IAT, K_JMP, K_JCC, K_JMP_IND, K_JMP_TABLE, K_
 class LLVMDisasm:
     def __init__(self, llvm_bin_dir):
         llvm_bin_dir = os.path.abspath(llvm_bin_dir)
-        dlls = sorted(glob.glob(os.path.join(llvm_bin_dir, "libLLVM-*.dll")))
-        if not dlls:
-            raise FileNotFoundError(f"libLLVM-*.dll not found in {llvm_bin_dir}")
-        os.add_dll_directory(llvm_bin_dir)
-        lib = ctypes.CDLL(dlls[-1])
+        if os.name == "nt":
+            dlls = sorted(glob.glob(os.path.join(llvm_bin_dir, "libLLVM-*.dll")))
+            if not dlls:
+                raise FileNotFoundError(f"libLLVM-*.dll not found in {llvm_bin_dir}")
+            os.add_dll_directory(llvm_bin_dir)
+            lib = ctypes.CDLL(dlls[-1])
+        else:
+            sos = sorted(glob.glob(os.path.join(llvm_bin_dir, "libLLVM*.so*")))
+            if not sos:
+                raise FileNotFoundError(f"libLLVM*.so* not found in {llvm_bin_dir}")
+            lib = ctypes.CDLL(sos[-1])
         for name in ("LLVMInitializeX86TargetInfo", "LLVMInitializeX86TargetMC", "LLVMInitializeX86Disassembler"):
             getattr(lib, name)()
         lib.LLVMCreateDisasm.restype = ctypes.c_void_p
