@@ -1,122 +1,34 @@
-<p align="center">
-  <img src=".github/banner.svg" alt="RunnerRecompiled: Mirror's Edge (GOG PC) on native Linux x86_64" width="100%">
-</p>
+# RunnerRecompiled (Linux x86-64)
 
-<p align="center">
-  <a href="https://github.com/singlemate/RunnerRecompiled/releases/latest/download/RunnerBuilder.exe"><b>Download RunnerBuilder</b></a> ·
-  <a href="https://github.com/singlemate/RunnerRecompiled/releases/latest">Release notes</a> ·
-  <a href="https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml">Report a bug</a>
-</p>
+An unofficial, fan-made static recompilation of the **Windows PC (GOG)** version of *Mirror's Edge* (2009) running natively on **Linux x86-64**. No Wine, Proton, or CPU emulator runs at play time: the game's x86 machine code is statically lifted to C and compiled into a native Linux ELF binary (`me_pc`), with Direct3D 9 translated to Vulkan via DXVK Native and windowing/input/audio handled by SDL2 and PipeWire.
 
-# RunnerRecompiled
+**No game files or copyrighted assets are included.** You must supply your own installed GOG copy of *Mirror's Edge* along with the required Visual C++ 2005 and PhysX 2.8 runtime DLLs.
 
-An unofficial, fan-made static recompilation of the **Windows PC (GOG)** version of
-*Mirror's Edge* (2009) to native **Android ARM64**. No emulator runs at play time: the
-game's x86 code is translated to C ahead of time, on your own PC, from your own copy.
-Windows, Direct3D 9 and the other system services the game expects are provided by a
-runtime in this repository, and the graphics go to Vulkan through DXVK.
+## What Works on Linux
 
-**No game files or game code are included or linked.** You need your own copy of the game
-from GOG; other releases do not work.
+- **Native x86-64 Execution:** Full campaign, Time Trials, Speedruns, and offline Leaderboards running natively with PhysX 2.8 physics, OpenAL/waveOut audio, and Bink video playback.
+- **Display & Widescreen:** Automatic borderless/fullscreen startup, `Alt+Enter` fullscreen/windowed toggle with proportional cursor scaling, centered splash screen, and widescreen FOV scaling without black bars.
+- **In-Game Enhancement Overlay (`F1`):** Press `F1` at any time to open the live horizontal FOV slider (`75°–120°`, default `90°`) with mouse-look and click lockout while adjusting.
+- **Controller & DualSense Support:** Hot-plug reconnection for gamepads, radial right-stick deadzone and balanced X/Y look sensitivity (`X=1.03, Y=2.2`), Switch Pro controller rumble fallback, and DualSense USB 4-channel voice-coil haptics (`c2`/`c3`) paired with zero-latency leading-edge HID transient impulses.
+- **Clean User Paths:** Saves and configuration files are stored cleanly in `~/.local/share/RunnerRecompiled/EA Games/Mirror's Edge/`.
 
-> **Status: in testing, version 0.3.3.** The game installs, starts, goes through the menus
-> and has been played through several chapters on a real tablet. Expect bugs, and please
-> [report them](https://github.com/singlemate/RunnerRecompiled/issues/new?template=bug_report.yml).
+## Controls & Hotkeys
 
-## Getting it running
-
-You need a Windows x64 PC, an installed GOG copy of the game, about 16 GB of free disk space
-and about 150 MB of downloads.
-
-1. Download [RunnerBuilder.exe](https://github.com/singlemate/RunnerRecompiled/releases/latest/download/RunnerBuilder.exe).
-   It is not signed, so Windows may warn you the first time.
-2. Choose the folder of the installed game, accept the Android SDK terms and press Build.
-3. Choose where it goes: to your device over USB or Wi-Fi debugging, or to a folder only.
-   With a device, the game files are copied to it while the app is being built, and the app
-   is installed at the end. A first build takes about 5 minutes on a fast PC (up to half an
-   hour on a slow one); building again after an update of the program takes a minute or two.
-   Without a device you get the APK and `MirrorsEdge-GOG.zip`: copy them to the device,
-   install the APK and choose the ZIP in the app. The game needs about 12 GB on the device.
-
-**The result contains code and files from your copy of the game. Keep it to yourself: do not
-publish or share it.**
-
-RunnerBuilder is described in [pc/BUILDER.md](pc/BUILDER.md). To do the same by hand, see
-[pc/SELFBUILD.md](pc/SELFBUILD.md). Versions for Linux and macOS are planned.
-
-## Devices
-
-You need Android 10 or newer, Vulkan and an ARMv8.4 CPU.
-
-| Device | Chip | Result |
-|---|---|---|
-| Lenovo Legion Y700 Gen 4 | Snapdragon 8 Elite, Adreno 830 | Main test device, works with the system driver |
-| Samsung Galaxy Z Fold6 | Snapdragon 8 Gen 3, Adreno 750 | Works with a Mesa Turnip driver chosen in the app's settings |
-
-## What works
-
-- The game itself, its PhysX 2.8 physics, audio and Bink videos, all from recompiled code.
-- Touch controls and Android gamepads. A DualSense was tested, with rumble and PlayStation
-  button icons in the game. Nintendo-style layouts are available.
-- Fills the whole screen on displays wider than 16:9, without black bars.
-- Field-of-view setting, frame cap, FSR 1 and SGSR 1 upscalers, graphics options in the app and an economy mode.
-- Your own GPU driver: load an AdrenoTools package in the settings.
-- Pipeline cache kept between sessions, to reduce stutter when shaders are first used.
-- A sensible graphics preset on first launch, and a notice when a new version is out.
-- App and RunnerBuilder in English, Russian, German, French, Spanish, Portuguese, Polish and
-  Chinese. Translations other than Russian are machine-made: corrections are welcome.
-
-## Known gaps
-
-- About 45 to 60 fps in play on the Y700, and not a steady 60.
-- The device gets hot in long sessions (44.5 °C battery temperature at the end of a chapter).
-- The red menu panels keep their 16:9 layout on wider screens.
-- Loading-screen text can be cut off on very wide screens.
-- Option labels in the video settings overlap at low resolutions.
-- The game's settings reset when its files are replaced.
-- Not checked yet: Switch Pro controllers, the sniper scope with a gamepad, in-engine
-  cutscenes on wide screens, the quality and heat impact of the upscalers.
-
-To report a problem, use **Settings → Support → Send logs** right after it happens.
-
-## How it works
-
-| Path | Contents |
+| Input / Hotkey | Action |
 |---|---|
-| `pc/tools/` | The lifter from x86 to C, the build scripts and RunnerBuilder |
-| `pc/runtime/` | Runtime: Win32 services, D3D9 bridge, input, audio and Unreal Engine 3 fixes |
-| `pc/dxvk/` | Patches for DXVK Native on Android, and their licences |
-| `pc/harness/` | Small test programs |
-| `android/` | The Android app: launcher, first-run setup, game screen, controls |
+| `F1` | Toggle live horizontal FOV overlay slider (`75°–120°`) |
+| `Alt + Enter` | Toggle fullscreen / windowed mode |
+| `-nostartupmovies` | Launch flag to skip intro Bink videos |
 
-The design of the lifter is in [pc/LIFTER-DESIGN.md](pc/LIFTER-DESIGN.md). Generated code,
-game data and build outputs stay in a private `work/` folder and are never committed.
-
-## Credits and licenses
-
-- [DXVK](https://github.com/doitsujin/dxvk): zlib license. The upscaler code added by the patch
-  is listed in [pc/dxvk/THIRD-PARTY.md](pc/dxvk/THIRD-PARTY.md).
-- [libadrenotools](https://github.com/bylaws/libadrenotools): BSD 2-Clause.
-- The high-resolution font fix and the removal of black bars follow the analysis in
-  [Mirror's Edge Tweaks](https://github.com/softsoundd/MirrorsEdgeTweaks) by softsoundd, and are
-  reimplemented in `pc/runtime/rt_ue3.c`.
-- Patches in this repository keep the license of the project they modify.
-- Original code here: MIT, see [LICENSE](LICENSE).
-
-*Mirror's Edge* is a trademark of Electronic Arts. RunnerRecompiled is an independent fan
-project; it is not affiliated with, endorsed by or sponsored by EA or DICE. The game title is
-used only to say which game this project works with.
-
-## Native Linux x86-64 Build
-
-You can also compile `RunnerRecompiled` into a native Linux x86-64 binary (`me_pc`) backed by DXVK Native and SDL2.
+## Building on Linux x86-64
 
 ### Prerequisites
 
-- **Toolchain & libraries:** `clang`, `lld`, `llvm-devel` (`libLLVM*.so`), `python3`, `SDL2-devel`, and `libdxvk_d3d9.so` (built with `DXVK_WSI_DRIVER=SDL2`).
-- **Game & redistributable DLLs:** A GOG copy of *Mirror's Edge*, `msvcr80.dll` / `msvcp80.dll` (VC++ 2005 SP1 x86), and `PhysXCore.dll` / `PhysXCooking.dll` (PhysX 2.8.x).
+- **Compiler & LLVM:** `clang`, `lld`, `llvm-devel` (`libLLVM*.so`), and `python3`.
+- **Libraries:** `SDL2` (`libSDL2-2.0.so.0`) and `DXVK Native` (`libdxvk_d3d9.so` built with `DXVK_WSI_DRIVER=SDL2`).
+- **Required Files:** Your own installed GOG copy of *Mirror's Edge*, `msvcr80.dll` + `msvcp80.dll` (VC++ 2005 SP1 x86), and `PhysXCore.dll` + `PhysXCooking.dll` (PhysX 2.8.x).
 
-### Full Build
+### Initial Build
 
 ```bash
 python3 pc/tools/build_linux.py \
@@ -127,20 +39,30 @@ python3 pc/tools/build_linux.py \
   --workspace linuxbuild
 ```
 
-The native executable is written to `linuxbuild/work/pc-recomp/bin-linux/me_pc`.
+The resulting native executable is placed at `linuxbuild/work/pc-recomp/bin-linux/me_pc`.
 
-### Incremental Runtime Rebuild
+### Fast Incremental Rebuilds
 
-After editing C files in `pc/runtime/`, recompile only the changed objects in ~1 second:
+After modifying C files under `pc/runtime/`, delete the changed `.o` file and relink in ~1 second:
 
 ```bash
 cd linuxbuild
-rm -f work/pc-recomp/obj-linux/runtime/<changed_file>.o
+rm -f work/pc-recomp/obj-linux/runtime/<file>.o
 python3 -I ../pc/tools/build_pc_runtime.py --toolchain /usr/lib64 --work work/pc-recomp --linux
 ```
 
-### Running & Linux Features
+## DualSense USB Voice-Coil Haptics
 
-- **Launch:** Run `MirrorsEdge-Linux.sh -nostartupmovies` (sets `DXVK_WSI_DRIVER=SDL2`, `ME_PC_CPUS=4`, and stores saves/configs in `~/.local/share/RunnerRecompiled`).
-- **Controls & Display:** `Alt+Enter` toggles fullscreen/windowed mode; `F1` opens the live horizontal FOV slider (`75°–120°`, default `90°`); gamepad hot-plugging and DualSense radial deadzone / right-stick sensitivity tuning are enabled automatically.
-- **DualSense USB Haptics:** When a DualSense controller is connected over USB with its PipeWire `Pro Audio` profile active, close-range movement/impact foley is routed to the left/right voice-coil actuators (`c2`/`c3`) alongside a zero-latency leading-edge HID transient impulse.
+Connect your DualSense controller via USB and select its **Pro Audio** profile in your desktop sound settings (`PipeWire`). The runtime automatically routes close-range movement and impact foley to the controller's left/right voice coils (`c2`/`c3`) while sending zero-latency leading-edge HID impulses on footstep transients.
+
+## Repository Layout
+
+- `pc/tools/` — x86-to-C static lifter (`x86cfg.py`) and Linux/PC build scripts (`build_linux.py`, `build_pc_runtime.py`).
+- `pc/runtime/` — Native Win32/D3D9/OpenAL/DirectInput shims, SDL2 + PipeWire Linux host (`rt_host_linux.c`), and UE3 enhancements (`rt_ue3.c`).
+- `pc/dxvk/` — DXVK Native patches and licenses.
+
+## Credits & Legal
+
+- Upstream Android recompilation project by `singlemate`; widescreen & high-DPI font fixes based on `MirrorsEdgeTweaks` by `softsoundd`.
+- Uses DXVK (zlib license) and SDL2 (zlib license). Original runtime code is MIT-licensed (see `LICENSE`).
+- *Mirror's Edge* is a trademark of Electronic Arts. This independent fan project is not affiliated with or endorsed by EA or DICE.
