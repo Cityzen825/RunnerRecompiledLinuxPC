@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".github/banner.svg" alt="RunnerRecompiled: Mirror's Edge (GOG PC) on native Android ARM64" width="100%">
+  <img src=".github/banner.svg" alt="RunnerRecompiled: Mirror's Edge (GOG PC) on native Linux x86_64" width="100%">
 </p>
 
 <p align="center">
