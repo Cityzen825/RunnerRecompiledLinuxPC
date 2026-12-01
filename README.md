@@ -9,14 +9,14 @@ An unofficial, fan-made static recompilation of the **Windows PC (GOG)** version
 - **Native x86-64 Execution:** Full campaign, Time Trials, Speedruns, and offline Leaderboards running natively with PhysX 2.8 physics, OpenAL/waveOut audio, and Bink video playback.
 - **Display & Widescreen:** Automatic borderless/fullscreen startup, `Alt+Enter` fullscreen/windowed toggle with proportional cursor scaling, centered splash screen, and widescreen FOV scaling without black bars.
 - **In-Game Enhancement Overlay (`F1`):** Press `F1` at any time to open the live horizontal FOV slider (`75°–120°`, default `90°`) with mouse-look and click lockout while adjusting.
-- **Controller & DualSense Support:** Hot-plug reconnection for gamepads, radial right-stick deadzone and balanced X/Y look sensitivity (`X=1.03, Y=2.2`), Switch Pro controller rumble fallback, and DualSense USB 4-channel voice-coil haptics (`c2`/`c3`) paired with zero-latency leading-edge HID transient impulses.
+- **Controller & DualSense Support:** Hot-plug reconnection for gamepads, radial right-stick deadzone and balanced X/Y look sensitivity (`X=1.03, Y=2.2`), Switch Pro/Pro 2 controller rumble fallback, and DualSense USB 4-channel voice-coil haptics (`c2`/`c3`) paired with zero-latency leading-edge HID transient impulses.
 - **Clean User Paths:** Saves and configuration files are stored cleanly in `~/.local/share/RunnerRecompiled/EA Games/Mirror's Edge/`.
 
 ## Controls & Hotkeys
 
 | Input / Hotkey | Action |
 |---|---|
-| `F1` | Toggle live horizontal FOV overlay slider (`75°–120°`) |
+| `F1` | Toggle live horizontal FOV overlay slider (`1°–160°`) |
 | `Alt + Enter` | Toggle fullscreen / windowed mode |
 | `-nostartupmovies` | Launch flag to skip intro Bink videos |
 
@@ -60,6 +60,9 @@ Connect your DualSense controller via USB and select its **Pro Audio** profile i
 - `pc/tools/` — x86-to-C static lifter (`x86cfg.py`) and Linux/PC build scripts (`build_linux.py`, `build_pc_runtime.py`).
 - `pc/runtime/` — Native Win32/D3D9/OpenAL/DirectInput shims, SDL2 + PipeWire Linux host (`rt_host_linux.c`), and UE3 enhancements (`rt_ue3.c`).
 - `pc/dxvk/` — DXVK Native patches and licenses.
+
+## Known Issues
+- Music can sometimes get doubled, causing a slight chorus effect (for example at the end of the game when Still Alive plays). Not sure how consistently it can be reproduced.
 
 ## Credits & Legal
 
