@@ -29,40 +29,51 @@ An unofficial, fan-made static recompilation of the **Windows PC (GOG)** version
 
 ## Building on Linux x86-64
 
-
 ### 1. Install Build Tools & Libraries
 
-Install Clang, LLD, LLVM development headers, Python 3, SDL2, and DXVK Native (libdxvk_d3d9.so built with DXVK_WSI_DRIVER=SDL2):
-• Fedora / Bazzite / Nobara:
-sudo dnf install clang lld llvm-devel python3 SDL2-devel
-• Ubuntu / Debian / Pop!_OS:
-sudo apt install clang lld llvm-dev python3 libsdl2-dev
-• Arch / SteamOS / Manjaro:
-sudo pacman -S clang lld llvm python sdl2
+Install Clang, LLD, LLVM development headers, Python 3, SDL2, and DXVK Native (`libdxvk_d3d9.so` built with `DXVK_WSI_DRIVER=SDL2`):
+
+- **Fedora / Bazzite / Nobara:**
+  ```bash
+  sudo dnf install clang lld llvm-devel python3 SDL2-devel
+  ```
+- **Ubuntu / Debian / Pop!_OS:**
+  ```bash
+  sudo apt install clang lld llvm-dev python3 libsdl2-dev
+  ```
+- **Arch / SteamOS / Manjaro:**
+  ```bash
+  sudo pacman -S clang lld llvm python sdl2
+  ```
 
 ### 2. Gather Your Game & Runtime DLL Folders
 
-You need three separate folders before running the build script:
-#### 1. Game Folder (--game): Your installed GOG copy of Mirror's Edge (must contain Binaries/MirrorsEdge.exe and TdGame/).
-	• Example (Heroic Games Launcher): ~/Games/Heroic/Mirror's Edge
-	• Example (GOG / Lutris): ~/GOG Games/Mirror's Edge
-#### 2. Visual C++ 2005 SP1 x86 CRT Folder (--crt): A folder containing msvcr80.dll and msvcp80.dll (32-bit x86 versions).
-	• Where to get them: Copy them from a Windows x86 WinSxS folder (x86_microsoft.vc80.crt_1fc8b3b9a1e18e3b_8.0.50727.*), extract them from vcredist_x86.exe (VC++ 2005 SP1) using 7z x, or grab them from a Wine/Proton prefix (drive_c/windows/winsxs/x86_microsoft.vc80.crt_*/).
-	• Example: ~/recomp-deps/vc2005_crt
-#### 3. PhysX 2.8.x Folder (--physx): A folder containing PhysXCore.dll and PhysXCooking.dll (32-bit x86 versions).
-	• Where to get them: Copy them directly from your installed Mirror's Edge Binaries/ folder (if present) or from an NVIDIA PhysX Legacy System Software install (C:\Program Files (x86)\NVIDIA Corporation\PhysX\Engine\v2.8.1\).
-	• Example: ~/recomp-deps/physx
+Prepare three separate folders before running the build script:
+
+1. **Game Folder (`--game`)**: Your installed GOG copy of *Mirror's Edge* (must contain `Binaries/MirrorsEdge.exe` and `TdGame/`).
+   - Example (Heroic Games Launcher): `~/Games/Heroic/Mirror's Edge`
+   - Example (GOG / Lutris): `~/GOG Games/Mirror's Edge`
+2. **Visual C++ 2005 SP1 x86 CRT Folder (`--crt`)**: A folder containing `msvcr80.dll` and `msvcp80.dll` (32-bit x86 versions).
+   - Where to get them: Copy them from a Windows x86 `WinSxS` folder (`x86_microsoft.vc80.crt_1fc8b3b9a1e18e3b_8.0.50727.*`), extract them from `vcredist_x86.exe` (VC++ 2005 SP1) using `7z x`, or copy them from a Wine/Proton prefix (`drive_c/windows/winsxs/x86_microsoft.vc80.crt_*/`).
+   - Example: `~/recomp-deps/vc2005_crt`
+3. **PhysX 2.8.x Folder (`--physx`)**: A folder containing `PhysXCore.dll` and `PhysXCooking.dll` (32-bit x86 versions).
+   - Where to get them: Copy them from your installed *Mirror's Edge* `Binaries/` folder (if present) or from an NVIDIA PhysX Legacy System Software install (`C:\Program Files (x86)\NVIDIA Corporation\PhysX\Engine\v2.8.1\`).
+   - Example: `~/recomp-deps/physx`
 
 ### 3. Run the Initial Build
 
-Point --llvm to the directory containing libLLVM.so (/usr/lib64 on Fedora/Bazzite, /usr/lib/llvm-18/lib on Ubuntu/Debian, /usr/lib on Arch):
-python3 pc/tools/build_linux.py 
---game "$HOME/Games/Heroic/Mirror's Edge" 
---crt "$HOME/recomp-deps/vc2005_crt" 
---physx "$HOME/recomp-deps/physx" 
---llvm "/usr/lib64" 
---workspace linuxbuild
-The compiled native executable will be generated at linuxbuild/work/pc-recomp/bin-linux/me_pc.
+Point `--llvm` to the directory containing `libLLVM.so` (`/usr/lib64` on Fedora/Bazzite, `/usr/lib/llvm-18/lib` on Ubuntu/Debian, `/usr/lib` on Arch):
+
+```bash
+python3 pc/tools/build_linux.py \
+  --game "\$HOME/Games/Heroic/Mirror's Edge" \
+  --crt "\$HOME/recomp-deps/vc2005_crt" \
+  --physx "\$HOME/recomp-deps/physx" \
+  --llvm "/usr/lib64" \
+  --workspace linuxbuild
+```
+
+The resulting native executable is placed at `linuxbuild/work/pc-recomp/bin-linux/me_pc`.
 
 ### Fast Incremental Rebuilds
 
@@ -92,6 +103,9 @@ Connect your DualSense controller via USB and select its **Pro Audio** profile i
 - `pc/runtime/` — Native Win32/D3D9/OpenAL/DirectInput shims, SDL2 + PipeWire Linux host (`rt_host_linux.c`), UE3 enhancements (`rt_ue3.c`), and framerate independence / F1 overlay (`rt_framerate.c`, `rt_d3d9.c`).
 - `pc/dxvk/` — DXVK Native patches and licenses.
 - `linuxbuild/build-release.sh` — Packaging script for generating the GUI `.run` installer and `.AppImage`.
+## Known Issues
+
+- Music can sometimes get doubled, causing a slight chorus effect (for example at the end of the game when Still Alive plays). Not sure how consistently it can be reproduced.
 - When `FPS Indep (120FPS+ Slide Fix)` is enabled, Faith's first-person body animations (`Mesh1p`) still step at the 62 Hz simulation rate and may appear stuttery/flickery when looking down while running.
 
 ## Credits & Legal
