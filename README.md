@@ -1,3 +1,5 @@
+![RunnerRecompiled](https://raw.githubusercontent.com/Cityzen825/RunnerRecompiledLinuxPC/refs/heads/main/.github/banner.svg)
+
 # RunnerRecompiled (Linux x86-64)
 
 An unofficial, fan-made static recompilation of the **Windows PC (GOG)** version of *Mirror's Edge* (2009) running natively on **Linux x86-64**. No Wine, Proton, or CPU emulator runs at play time: the game's x86 machine code is statically lifted to C and compiled into a native Linux ELF binary (`me_pc`), with Direct3D 9 translated to Vulkan via DXVK Native and windowing/input/audio handled by SDL2 and PipeWire.
@@ -74,9 +76,6 @@ Connect your DualSense controller via USB and select its **Pro Audio** profile i
 - `pc/dxvk/` — DXVK Native patches and licenses.
 - `linuxbuild/build-release.sh` — Packaging script for generating the GUI `.run` installer and `.AppImage`.
 - When `FPS Indep (120FPS+ Slide Fix)` is enabled, Faith's first-person body animations (`Mesh1p`) still step at the 62 Hz simulation rate and may appear stuttery/flickery when looking down while running.
-
-## Known Issues
-- Music can sometimes get doubled, causing a slight chorus effect (for example at the end of the game when Still Alive plays). Not sure how consistently it can be reproduced.
 
 ## Credits & Legal
 
