@@ -78,6 +78,9 @@ Connect your DualSense controller via USB and select its **Pro Audio** profile i
 - Music can sometimes get doubled, causing a slight chorus effect (for example at the end of the game when Still Alive plays). Not sure how consistently it can be reproduced.
 - When `FPS Indep (120FPS+ Slide Fix)` is enabled, Faith's first-person body animations (`Mesh1p`) still step at the 62 Hz simulation rate and may appear stuttery/flickery when looking down while running.
 
+## Known Issues
+- Music can sometimes get doubled, causing a slight chorus effect (for example at the end of the game when Still Alive plays). Not sure how consistently it can be reproduced.
+
 ## Credits & Legal
 
 - Upstream Android recompilation project by `singlemate`; widescreen, high-DPI font, and framerate independence logic based on `MirrorsEdgeTweaks` and `MirrorsEdgeFramerateIndependence` by `softsoundd`.
