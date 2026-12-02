@@ -26,26 +26,43 @@ An unofficial, fan-made static recompilation of the **Windows PC (GOG)** version
 | `Alt + Enter` | Toggle fullscreen / windowed mode |
 | `-nostartupmovies` | Launch flag to skip intro Bink videos |
 
+
 ## Building on Linux x86-64
 
-### Prerequisites
 
-- **Compiler & LLVM:** `clang`, `lld`, `llvm-devel` (`libLLVM*.so`), and `python3`.
-- **Libraries:** `SDL2` (`libSDL2-2.0.so.0`) and `DXVK Native` (`libdxvk_d3d9.so` built with `DXVK_WSI_DRIVER=SDL2`).
-- **Required Files:** Your own installed GOG copy of *Mirror's Edge*, `msvcr80.dll` + `msvcp80.dll` (VC++ 2005 SP1 x86), and `PhysXCore.dll` + `PhysXCooking.dll` (PhysX 2.8.x).
+### 1. Install Build Tools & Libraries
 
-### Initial Build
+Install Clang, LLD, LLVM development headers, Python 3, SDL2, and DXVK Native (libdxvk_d3d9.so built with DXVK_WSI_DRIVER=SDL2):
+• Fedora / Bazzite / Nobara:
+sudo dnf install clang lld llvm-devel python3 SDL2-devel
+• Ubuntu / Debian / Pop!_OS:
+sudo apt install clang lld llvm-dev python3 libsdl2-dev
+• Arch / SteamOS / Manjaro:
+sudo pacman -S clang lld llvm python sdl2
 
-```bash
-python3 pc/tools/build_linux.py \
-  --game "/path/to/Mirror's Edge" \
-  --crt "/path/to/vc2005_crt" \
-  --physx "/path/to/physx" \
-  --llvm "/usr/lib64" \
-  --workspace linuxbuild
-```
+### 2. Gather Your Game & Runtime DLL Folders
 
-The resulting native executable is placed at `linuxbuild/work/pc-recomp/bin-linux/me_pc`.
+You need three separate folders before running the build script:
+#### 1. Game Folder (--game): Your installed GOG copy of Mirror's Edge (must contain Binaries/MirrorsEdge.exe and TdGame/).
+	• Example (Heroic Games Launcher): ~/Games/Heroic/Mirror's Edge
+	• Example (GOG / Lutris): ~/GOG Games/Mirror's Edge
+#### 2. Visual C++ 2005 SP1 x86 CRT Folder (--crt): A folder containing msvcr80.dll and msvcp80.dll (32-bit x86 versions).
+	• Where to get them: Copy them from a Windows x86 WinSxS folder (x86_microsoft.vc80.crt_1fc8b3b9a1e18e3b_8.0.50727.*), extract them from vcredist_x86.exe (VC++ 2005 SP1) using 7z x, or grab them from a Wine/Proton prefix (drive_c/windows/winsxs/x86_microsoft.vc80.crt_*/).
+	• Example: ~/recomp-deps/vc2005_crt
+#### 3. PhysX 2.8.x Folder (--physx): A folder containing PhysXCore.dll and PhysXCooking.dll (32-bit x86 versions).
+	• Where to get them: Copy them directly from your installed Mirror's Edge Binaries/ folder (if present) or from an NVIDIA PhysX Legacy System Software install (C:\Program Files (x86)\NVIDIA Corporation\PhysX\Engine\v2.8.1\).
+	• Example: ~/recomp-deps/physx
+
+### 3. Run the Initial Build
+
+Point --llvm to the directory containing libLLVM.so (/usr/lib64 on Fedora/Bazzite, /usr/lib/llvm-18/lib on Ubuntu/Debian, /usr/lib on Arch):
+python3 pc/tools/build_linux.py 
+--game "$HOME/Games/Heroic/Mirror's Edge" 
+--crt "$HOME/recomp-deps/vc2005_crt" 
+--physx "$HOME/recomp-deps/physx" 
+--llvm "/usr/lib64" 
+--workspace linuxbuild
+The compiled native executable will be generated at linuxbuild/work/pc-recomp/bin-linux/me_pc.
 
 ### Fast Incremental Rebuilds
 
