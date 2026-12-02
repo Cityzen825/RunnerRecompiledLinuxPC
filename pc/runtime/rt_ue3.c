@@ -447,8 +447,10 @@ void rt_ue_fov_tick(void)
 }
 
 /* From the main thread before the game starts: it is the game thread. */
+void rt_fi_init(void);
 void rt_ue_start_fov(void)
 {
+    rt_fi_init();
     const char *v = getenv("ME_PC_FOV");
     fovs.game_thread = rt_thread_self();  /* also without a value: the app can set one later */
     if (!v) return;

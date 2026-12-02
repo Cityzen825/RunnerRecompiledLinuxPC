@@ -400,6 +400,8 @@ static void pump_sdl(void)
             if (ww <= 0) ww = bw;
             if (wh <= 0) wh = bh;
             rel_dx += ev.motion.xrel; rel_dy += ev.motion.yrel;
+            extern void rt_fi_accum_mouse(int32_t dx, int32_t dy);
+            rt_fi_accum_mouse(ev.motion.xrel, ev.motion.yrel);
             virt_cx += (ev.motion.xrel * bw) / ww; virt_cy += (ev.motion.yrel * bh) / wh;
             if (virt_cx < 0) virt_cx = 0;
             if (virt_cy < 0) virt_cy = 0;

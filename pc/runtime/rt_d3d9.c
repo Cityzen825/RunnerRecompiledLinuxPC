@@ -621,6 +621,21 @@ static void draw_glyph(void *dev, FnClear clr, char ch, int x, int y, int s, uin
         {'E', {0x1F,0x10,0x10,0x1E,0x10,0x10,0x1F}},
         {'S', {0x0F,0x10,0x10,0x0E,0x01,0x01,0x1E}},
         {'T', {0x1F,0x04,0x04,0x04,0x04,0x04,0x04}},
+        {'I', {0x1F,0x04,0x04,0x04,0x04,0x04,0x1F}},
+        {'P', {0x1E,0x11,0x11,0x1E,0x10,0x10,0x10}},
+        {'N', {0x11,0x19,0x15,0x13,0x11,0x11,0x11}},
+        {'D', {0x1C,0x12,0x11,0x11,0x11,0x12,0x1C}},
+        {'A', {0x0E,0x11,0x11,0x1F,0x11,0x11,0x11}},
+        {'X', {0x11,0x11,0x0A,0x04,0x0A,0x11,0x11}},
+        {'U', {0x11,0x11,0x11,0x11,0x11,0x11,0x0E}},
+        {'C', {0x0E,0x11,0x10,0x10,0x10,0x11,0x0E}},
+        {'L', {0x10,0x10,0x10,0x10,0x10,0x10,0x1F}},
+        {'H', {0x11,0x11,0x11,0x1F,0x11,0x11,0x11}},
+        {'M', {0x11,0x1B,0x15,0x15,0x11,0x11,0x11}},
+        {'D', {0x1E,0x11,0x11,0x11,0x11,0x11,0x1E}},
+        {'+', {0x00,0x04,0x04,0x1F,0x04,0x04,0x00}},
+        {'(', {0x04,0x08,0x10,0x10,0x10,0x08,0x04}},
+        {')', {0x04,0x02,0x01,0x01,0x01,0x02,0x04}},
     };
     const uint8_t *rows = NULL;
     for (size_t i = 0; i < sizeof font / sizeof font[0]; i++)
@@ -648,7 +663,7 @@ void d3d_draw_fov_overlay(void *dev)
     if (!clr) return;
 
     int bw = (int)last_bb_w, bh = (int)last_bb_h;
-    int pw = 520, ph = 84;
+    int pw = 620, ph = 204;
     int px = (bw - pw) / 2;
     int py = bh - ph - 36;
 
@@ -681,6 +696,19 @@ void d3d_draw_fov_overlay(void *dev)
         }
     }
 
+    static int prev_lmb = 0;
+    int fy = py + 84, fh = 26;
+    int sy = py + 122, sh = 26;
+    int ly = py + 160, lh = 26;
+    if (lmb && !prev_lmb && !dragging && mx >= rx && mx <= rx + rw) {
+        if (my >= fy && my <= fy + fh) rt_fi_set_enabled(!rt_fi_get_enabled());
+        else if (my >= sy && my <= sy + sh) rt_fi_toggle_stat_fps();
+        else if (my >= ly && my <= ly + lh && rt_fi_get_enabled()) rt_fi_set_latelatch(!rt_fi_get_latelatch());
+    }
+    prev_lmb = lmb;
+    if (0) {
+    }
+
     float fov = rt_ue_get_fov();
     float frac = (fov - 1.0f) / 159.0f;
     if (frac < 0.0f) frac = 0.0f;
@@ -702,6 +730,24 @@ void d3d_draw_fov_overlay(void *dev)
 
     draw_rect(dev, clr, rx, ry, rw, rh, 0xFF2B3038u);
     draw_text(dev, clr, "RESET", rx + 13, ry + 6, 2, 0xFFFFFFFFu);
+
+    int fi_on = rt_fi_get_enabled();
+    draw_text(dev, clr, "FPS INDEP (120FPS+ SLIDE FIX)", px + 24, fy + 6, 2, 0xFFFFFFFFu);
+    draw_rect(dev, clr, rx, fy, rw, fh, fi_on ? 0xFFE51919u : 0xFF2B3038u);
+    draw_text(dev, clr, fi_on ? "ON" : "OFF", rx + (fi_on ? 30 : 24), fy + 6, 2, 0xFFFFFFFFu);
+
+    int sf_on = rt_fi_get_stat_fps();
+    draw_text(dev, clr, "FPS COUNTER", px + 24, sy + 6, 2, 0xFFFFFFFFu);
+    draw_rect(dev, clr, rx, sy, rw, sh, sf_on ? 0xFFE51919u : 0xFF2B3038u);
+    draw_text(dev, clr, sf_on ? "ON" : "OFF", rx + (sf_on ? 30 : 24), sy + 6, 2, 0xFFFFFFFFu);
+
+    int ll_avail = fi_on;
+    int ll_on = ll_avail && rt_fi_get_latelatch();
+    uint32_t ll_txt_col = ll_avail ? 0xFFFFFFFFu : 0xFF6E7580u;
+    uint32_t ll_btn_col = !ll_avail ? 0xFF1C1F24u : (ll_on ? 0xFFE51919u : 0xFF2B3038u);
+    draw_text(dev, clr, "INSTANT MOUSE (EXP)", px + 24, ly + 6, 2, ll_txt_col);
+    draw_rect(dev, clr, rx, ly, rw, lh, ll_btn_col);
+    draw_text(dev, clr, ll_on ? "ON" : "OFF", rx + (ll_on ? 30 : 24), ly + 6, 2, ll_txt_col);
 
     draw_rect(dev, clr, mx - 4, my - 4, 9, 9, 0xFFE51919u);
     draw_rect(dev, clr, mx - 2, my - 2, 5, 5, 0xFFFFFFFFu);

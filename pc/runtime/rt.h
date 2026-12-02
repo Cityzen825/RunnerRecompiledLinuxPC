@@ -160,3 +160,25 @@ void rt_log(const char *fmt, ...);
 void rt_fatal(const char *fmt, ...) __attribute__((noreturn));
 
 #endif
+
+void rt_fi_init(void);
+int rt_fi_engine_tick(X86Ctx *ctx);
+int rt_fi_world_tick(X86Ctx *ctx);
+int rt_fi_viewport_tick(X86Ctx *ctx);
+int rt_fi_level_streaming(X86Ctx *ctx);
+int rt_fi_hud_tick_special(X86Ctx *ctx);
+int rt_fi_static_tick(X86Ctx *ctx);
+int rt_fi_skel_update_transform(X86Ctx *ctx);
+void rt_fi_scene_prim_transform(X86Ctx *ctx);
+void rt_fi_scene_light_transform(X86Ctx *ctx);
+void rt_fi_skip_cutscene(X86Ctx *ctx);
+void rt_fi_seqact_set_position(X86Ctx *ctx);
+
+int rt_fi_get_enabled(void);
+void rt_fi_set_enabled(int enabled);
+
+int rt_fi_get_stat_fps(void);
+void rt_fi_toggle_stat_fps(void);
+
+int rt_fi_get_latelatch(void);
+void rt_fi_set_latelatch(int enabled);

@@ -116,6 +116,19 @@ SCRIPT_CALL = 0x01148D50
 # UMultiFont::GetResolutionTestTableIndex of the same exe: above 1920 wide it falls back to the
 # smallest font page; rt_ue_font_page answers for that case (rt_ue3.c).
 FONT_PAGE = 0x00E75A50
+FI_ENGINE_TICK = 0x011C8150
+FI_WORLD_TICK = 0x00B5B830
+FI_VIEWPORT_TICK = 0x00B389A0
+FI_LEVEL_STREAMING = 0x00B8BB10
+FI_HUD_TICK_SPECIAL = 0x012679D0
+FI_STATIC_TICK = 0x01101A30
+FI_SKEL_UPDATE_XFORM = 0x00D1D770
+FI_SCENE_PRIM_XFORM = 0x00BC3C70
+FI_SCENE_LIGHT_XFORM = 0x00BBED20
+FI_SKIP_CUTSCENE = 0x011C3910
+FI_SEQACT_SET_POS = 0x00E4F960
+FI_VIEWPORT_DRAW = 0x00B421C0
+FI_READ_MOUSE = 0x00417B90
 
 
 def ebp_frame(insns, entry):
@@ -310,6 +323,32 @@ class FnLifter:
         self.e("(void)F;")
         if self.entry == SCRIPT_CALL:
             self.e("rt_ue_script_call(ctx);")
+        if self.entry == FI_ENGINE_TICK:
+            self.e("if (rt_fi_engine_tick(ctx)) return;")
+        if self.entry == FI_WORLD_TICK:
+            self.e("if (rt_fi_world_tick(ctx)) return;")
+        if self.entry == FI_VIEWPORT_TICK:
+            self.e("if (rt_fi_viewport_tick(ctx)) return;")
+        if self.entry == FI_LEVEL_STREAMING:
+            self.e("if (rt_fi_level_streaming(ctx)) return;")
+        if self.entry == FI_HUD_TICK_SPECIAL:
+            self.e("if (rt_fi_hud_tick_special(ctx)) return;")
+        if self.entry == FI_STATIC_TICK:
+            self.e("if (rt_fi_static_tick(ctx)) return;")
+        if self.entry == FI_SKEL_UPDATE_XFORM:
+            self.e("if (rt_fi_skel_update_transform(ctx)) return;")
+        if self.entry == FI_SCENE_PRIM_XFORM:
+            self.e("rt_fi_scene_prim_transform(ctx);")
+        if self.entry == FI_SCENE_LIGHT_XFORM:
+            self.e("rt_fi_scene_light_transform(ctx);")
+        if self.entry == FI_SKIP_CUTSCENE:
+            self.e("rt_fi_skip_cutscene(ctx);")
+        if self.entry == FI_SEQACT_SET_POS:
+            self.e("rt_fi_seqact_set_position(ctx);")
+        if self.entry == FI_VIEWPORT_DRAW:
+            self.e("rt_fi_viewport_draw(ctx);")
+        if self.entry == FI_READ_MOUSE:
+            self.e("if (rt_fi_read_mouse(ctx)) return;")
         if self.entry == FONT_PAGE:
             self.e("if (rt_ue_font_page(ctx)) return;")
         if resume:

@@ -595,3 +595,18 @@ static inline void x86_set_eflags(X86Flags *f, uint32_t e, int with_of)
 #endif
 
 #endif
+
+int rt_fi_engine_tick(X86Ctx *ctx);
+int rt_fi_world_tick(X86Ctx *ctx);
+int rt_fi_viewport_tick(X86Ctx *ctx);
+int rt_fi_level_streaming(X86Ctx *ctx);
+int rt_fi_hud_tick_special(X86Ctx *ctx);
+int rt_fi_static_tick(X86Ctx *ctx);
+int rt_fi_skel_update_transform(X86Ctx *ctx);
+void rt_fi_scene_prim_transform(X86Ctx *ctx);
+void rt_fi_scene_light_transform(X86Ctx *ctx);
+void rt_fi_skip_cutscene(X86Ctx *ctx);
+void rt_fi_seqact_set_position(X86Ctx *ctx);
+void rt_fi_viewport_draw(X86Ctx *ctx);
+void rt_fi_calc_scene_view_post(X86Ctx *ctx, uint32_t loc_va, uint32_t rot_va);
+int rt_fi_read_mouse(X86Ctx *ctx);
