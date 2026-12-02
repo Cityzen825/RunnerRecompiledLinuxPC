@@ -73,9 +73,6 @@ Connect your DualSense controller via USB and select its **Pro Audio** profile i
 - `pc/runtime/` — Native Win32/D3D9/OpenAL/DirectInput shims, SDL2 + PipeWire Linux host (`rt_host_linux.c`), UE3 enhancements (`rt_ue3.c`), and framerate independence / F1 overlay (`rt_framerate.c`, `rt_d3d9.c`).
 - `pc/dxvk/` — DXVK Native patches and licenses.
 - `linuxbuild/build-release.sh` — Packaging script for generating the GUI `.run` installer and `.AppImage`.
-
-## Known Issues
-- Music can sometimes get doubled, causing a slight chorus effect (for example at the end of the game when Still Alive plays). Not sure how consistently it can be reproduced.
 - When `FPS Indep (120FPS+ Slide Fix)` is enabled, Faith's first-person body animations (`Mesh1p`) still step at the 62 Hz simulation rate and may appear stuttery/flickery when looking down while running.
 
 ## Known Issues
